@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: dim_assets
+    description: One row per asset in the study.
+    columns:
+      - name: symbol
+        data_tests: [unique, not_null]
+
+  - name: fct_daily_returns
+    description: >
+      Daily returns, drawdown from the running peak, and 21-day annualized volatility
+      (null until 21 returns are available). All windows are backward-looking.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [symbol, trade_date]
+    columns:
+      - name: drawdown
+        description: close / running maximum close − 1. Always between −1 and 0.
+        data_tests:
+          - not_null
+          - within_range:
+              arguments:
+                min_value: -1
+                max_value: 0
+      - name: volatility_21d_annualized
+        data_tests:
+          - within_range:
+              arguments:
+                min_value: 0
+                max_value: 3
+
+  - name: mart_asset_year_summary
+    description: Yearly return, volatility and worst drawdown per asset, ready for a BI tool.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [symbol, calendar_year]
+    columns:
+      - name: trading_days
+        data_tests:
+          - within_range:
+              arguments:
+                min_value: 1
+                max_value: 262

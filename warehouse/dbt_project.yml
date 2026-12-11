@@ -1,0 +1,36 @@
+name: amrrp_warehouse
+version: "1.0.0"
+config-version: 2
+profile: amrrp
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages", "logs"]
+
+models:
+  amrrp_warehouse:
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts
+
+seeds:
+  amrrp_warehouse:
+    +schema: reference
+    assets:
+      +column_types:
+        symbol: varchar(16)
+        asset_name: varchar(64)
+        asset_class: varchar(32)
+
+tests:
+  amrrp_warehouse:
+    +store_failures: false

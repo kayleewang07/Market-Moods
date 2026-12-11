@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: int_daily_returns
+    description: Simple and log returns per symbol and day (the first day of each symbol has none).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [symbol, trade_date]
+    columns:
+      - name: log_return
+        description: ln(close_t / close_{t-1}).
+        data_tests:
+          - not_null
+          - within_range:
+              arguments:
+                min_value: -0.5
+                max_value: 0.5
+      - name: days_since_prev
+        description: Calendar days since the previous row for the same symbol.
+        data_tests:
+          - within_range:
+              arguments:
+                min_value: 1
+                max_value: 10   # longest real US market closure since 2001 is shorter

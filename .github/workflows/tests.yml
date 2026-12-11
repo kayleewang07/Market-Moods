@@ -29,3 +29,22 @@ jobs:
         run: mypy
       - name: Test
         run: pytest -q
+
+  warehouse:
+    # Extract-and-load synthetic prices into DuckDB, then build and test the dbt project.
+    runs-on: ubuntu-latest
+    env:
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: pip install -e ".[warehouse]"
+      - name: Extract and load
+        run: amrrp load --synthetic
+      - name: Transform and test (dbt build)
+        run: dbt build --project-dir warehouse --profiles-dir warehouse
