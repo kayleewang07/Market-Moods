@@ -332,6 +332,12 @@ warehouse/         dbt project: staging, returns and risk marts, data tests
 tests/             unit and end-to-end tests
 ```
 
+## Research notes
+
+- [SOFR futures: what volume and open interest say about a challenger exchange](research/sofr-futures-volume-and-open-interest.md):
+  how to read volume vs open interest, and what they show about FMX's LCH-cleared SOFR
+  futures against CME (December 2026).
+
 ## Next steps
 
 - Walk-forward re-fitting (for example, yearly) to get many test periods instead of one.
