@@ -1,0 +1,10 @@
+version: 2
+
+seeds:
+  - name: assets
+    description: The six assets the research study covers, with a readable name and asset class.
+    columns:
+      - name: symbol
+        data_tests: [unique, not_null]
+      - name: asset_class
+        data_tests: [not_null]

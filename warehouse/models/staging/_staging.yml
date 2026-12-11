@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: stg_daily_prices
+    description: Typed daily prices. Enforces the same data contract as `amrrp.data.validation`.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [symbol, trade_date]
+    columns:
+      - name: symbol
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('assets')
+                field: symbol
+              config:
+                severity: warn   # loading an extra ticker is allowed, but worth a flag
+      - name: trade_date
+        data_tests: [not_null]
+      - name: open_price
+        data_tests: [not_null, positive]
+      - name: high_price
+        data_tests: [not_null, positive]
+      - name: low_price
+        data_tests: [not_null, positive]
+      - name: close_price
+        data_tests: [not_null, positive]
+      - name: volume
+        data_tests:
+          - not_null
+          - within_range:
+              arguments:
+                min_value: 0
+                max_value: 1e13

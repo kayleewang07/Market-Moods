@@ -1,0 +1,7 @@
+symbol,asset_name,asset_class
+SPY,SPDR S&P 500 ETF,US large-cap equity
+QQQ,Invesco QQQ (Nasdaq-100),US tech equity
+IWM,iShares Russell 2000 ETF,US small-cap equity
+EFA,iShares MSCI EAFE ETF,International equity
+TLT,iShares 20+ Year Treasury Bond ETF,Long-term US Treasuries
+GLD,SPDR Gold Shares,Gold

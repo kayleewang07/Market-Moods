@@ -1,0 +1,28 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Rows written by `amrrp load`. The loader writes validated prices exactly as the
+      research pipeline uses them and adds lineage columns; it does no transformation.
+    schema: raw
+    tables:
+      - name: daily_prices
+        description: Daily split- and dividend-adjusted OHLCV prices, one row per symbol and day.
+        loaded_at_field: loaded_at
+        columns:
+          - name: symbol
+            data_tests: [not_null]
+          - name: trade_date
+            data_tests: [not_null]
+          - name: close
+            data_tests: [not_null]
+          - name: source
+            description: Where the prices came from (yfinance or synthetic).
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: ["yfinance", "synthetic"]
+          - name: loaded_at
+            description: UTC time of the load that wrote the row.
+            data_tests: [not_null]

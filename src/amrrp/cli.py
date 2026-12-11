@@ -1,4 +1,4 @@
-"""Command-line entry points: ``amrrp run`` and ``amrrp dashboard``."""
+"""Command-line entry points: ``amrrp run``, ``study``, ``load`` and ``dashboard``."""
 
 from __future__ import annotations
 
@@ -77,6 +77,57 @@ def study(
     directory, table = run_study(tickers, spec, repository.get, artifacts)
     typer.echo(f"Study written to {directory}\n")
     typer.echo(table.round(3).to_string())
+
+
+@app.command()
+def load(
+    symbols: Annotated[
+        str, typer.Option(help="Comma-separated tickers.")
+    ] = "SPY,QQQ,IWM,EFA,TLT,GLD",
+    target: Annotated[
+        str, typer.Option(help="Warehouse: duckdb (local, default), snowflake or databricks.")
+    ] = "duckdb",
+    start: Annotated[str, typer.Option(help="First date (inclusive).")] = "2005-01-01",
+    end: Annotated[str, typer.Option(help="Last date (exclusive).")] = "2025-01-01",
+    duckdb_path: Annotated[Path, typer.Option(help="DuckDB file for --target duckdb.")] = Path(
+        "data/warehouse.duckdb"
+    ),
+    cache: Annotated[Path, typer.Option(help="Market-data cache directory.")] = Path("data/cache"),
+    synthetic: Annotated[
+        bool, typer.Option(help="Load deterministic synthetic prices (no internet needed).")
+    ] = False,
+) -> None:
+    """Extract and load validated prices into the warehouse's raw.daily_prices table.
+
+    Then run ``dbt build`` in ``warehouse/`` to transform and test them.
+    """
+    from amrrp.data.cleaning import clean_market_frame
+    from amrrp.data.validation import validate_market_frame
+    from amrrp.warehouse.loader import combine_rows, make_target
+
+    tickers = [s.strip().upper() for s in symbols.split(",") if s.strip()]
+    if synthetic:
+        from amrrp.data.synthetic import make_synthetic_market
+
+        frames = {}
+        for ticker in tickers:
+            frame = clean_market_frame(make_synthetic_market(ticker, start, end))
+            validate_market_frame(frame)
+            frames[ticker] = frame
+        source = "synthetic"
+    else:
+        from amrrp.data.cache import MarketDataCache
+        from amrrp.data.providers import YFinanceProvider
+        from amrrp.data.repository import MarketDataRepository
+
+        repository = MarketDataRepository(YFinanceProvider(), MarketDataCache(cache))
+        frames = repository.get_many(tickers, start, end)
+        source = "yfinance"
+    warehouse = make_target(target, duckdb_path)
+    count = warehouse.replace_symbols(combine_rows(frames, source))
+    typer.echo(
+        f"Loaded {count:,} rows for {', '.join(tickers)} into {warehouse.name} raw.daily_prices"
+    )
 
 
 @app.command()

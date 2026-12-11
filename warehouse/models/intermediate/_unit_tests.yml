@@ -1,0 +1,19 @@
+version: 2
+
+unit_tests:
+  - name: returns_use_previous_close_and_skip_first_day
+    description: >
+      Returns are computed from the previous close of the same symbol only, the first
+      day of each symbol is dropped, and symbols never borrow each other's prices.
+    model: int_daily_returns
+    given:
+      - input: ref('stg_daily_prices')
+        rows:
+          - {symbol: AAA, trade_date: 2024-01-02, close_price: 100.0}
+          - {symbol: AAA, trade_date: 2024-01-03, close_price: 200.0}
+          - {symbol: AAA, trade_date: 2024-01-08, close_price: 100.0}
+          - {symbol: BBB, trade_date: 2024-01-03, close_price: 50.0}
+    expect:
+      rows:
+        - {symbol: AAA, trade_date: 2024-01-03, simple_return: 1.0, days_since_prev: 1}
+        - {symbol: AAA, trade_date: 2024-01-08, simple_return: -0.5, days_since_prev: 5}

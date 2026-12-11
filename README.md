@@ -178,7 +178,7 @@ Installation takes 2–4 minutes.
 pytest
 ```
 
-You should see `56 passed` after about 15 seconds. The tests run on synthetic prices and
+You should see `62 passed` after about 15 seconds. The tests run on synthetic prices and
 cover the metrics, every model, the look-ahead checks, end-to-end experiments and the
 dashboard.
 
@@ -218,6 +218,7 @@ This opens an interactive dashboard in your browser. Press `Ctrl+C` in the termi
 | `amrrp run --symbol QQQ` | run on any ticker Yahoo Finance has |
 | `amrrp study` | run on SPY, QQQ, IWM, EFA, TLT and GLD and print one comparison table (1–2 minutes) |
 | `amrrp study --symbols SPY,TLT --model gmm` | the same, for your own list of tickers |
+| `amrrp load` | load validated prices into a SQL warehouse for dbt (see [below](#sql-warehouse-elt-with-dbt)) |
 | `amrrp --help` | list every command and option |
 
 <details>
@@ -271,10 +272,44 @@ Each run writes a folder like `artifacts/20250101T120000Z-hmm-1a2b3c/` containin
 `amrrp study` writes one such folder per asset, plus `study_summary.csv` and
 `study_summary.md`.
 
+## SQL warehouse (ELT with dbt)
+
+The same validated prices can also be loaded into a SQL warehouse and modeled with
+[dbt](https://www.getdbt.com/), so the data is queryable by analysts and BI tools and
+every number is checked by tests on each build.
+
+```text
+Yahoo Finance ──amrrp load──▶ raw.daily_prices ──dbt──▶ staging ─▶ int_daily_returns ─▶ marts
+   (extract)       (load:          (DuckDB /             typed      returns, no         fct_daily_returns
+                    validated,     Snowflake /           view       look-ahead          mart_asset_year_summary
+                    + lineage)     Databricks)                                          dim_assets
+```
+
+- **Extract + load** (`amrrp load`): reuses the project's cleaning and validation, writes rows
+  unchanged plus `source` and `loaded_at` lineage columns, and is idempotent (re-running replaces a
+  symbol's rows instead of duplicating them).
+- **Transform** (dbt): typed staging view, daily simple and log returns, drawdown from the running
+  peak, 21-day annualized volatility and a yearly summary per asset. Every window looks backward only.
+- **Test**: 36 data tests run on every `dbt build`: uniqueness of `(symbol, date)`, positive prices,
+  High/Low consistency, no gaps over 10 days, return and drawdown bounds, a check that compounded
+  returns rebuild each asset's last price, and a dbt unit test for the return logic. A failing
+  test stops downstream models from building.
+- **CI** runs the whole load → build → test chain on synthetic prices on every push.
+
+Run it locally in under a minute (DuckDB, no account needed):
+
+```bash
+pip install -e ".[warehouse]"
+amrrp load                      # real prices for the six study assets (or add --synthetic)
+dbt build --project-dir warehouse --profiles-dir warehouse
+```
+
+Snowflake and Databricks use the same models; see [`warehouse/README.md`](warehouse/README.md).
+
 ## Development
 
 ```bash
-pytest          # 56 tests, no network needed
+pytest          # 62 tests, no network needed
 ruff check .
 mypy            # strict mode
 ```
@@ -291,7 +326,9 @@ src/amrrp/
   experiments/     config, train/test runner, multi-asset study
   reporting/       Markdown report and plots
   dashboard/       Streamlit app
-  cli.py           `amrrp run` / `amrrp study` / `amrrp dashboard`
+  warehouse/       extract-and-load into DuckDB, Snowflake or Databricks
+  cli.py           `amrrp run` / `study` / `load` / `dashboard`
+warehouse/         dbt project: staging, returns and risk marts, data tests
 tests/             unit and end-to-end tests
 ```
 
